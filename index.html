@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<!--
+  ============================================================================
+  PROPRIETÁRIO: Mauricio Spark
+  MARCA: SparkMauricio
+  PROJETO: ForestFlow
+  VERSÃO: v1.0.0
+  LINHAGEM: SPARK
+  ============================================================================
+  Documento de Planejamento de Escopo
+  COPYRIGHT: © 2026 / Mauricio Spark. Todos os direitos reservados.
+  ============================================================================
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ForestFlow</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="apple-touch-icon" sizes="57x57" href="/apple-icon-57x57.png">
+    <link rel="apple-touch-icon" sizes="60x60" href="/apple-icon-60x60.png">
+    <link rel="apple-touch-icon" sizes="72x72" href="/apple-icon-72x72.png">
+    <link rel="apple-touch-icon" sizes="76x76" href="/apple-icon-76x76.png">
+    <link rel="apple-touch-icon" sizes="114x114" href="/apple-icon-114x114.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="/apple-icon-120x120.png">
+    <link rel="apple-touch-icon" sizes="144x144" href="/apple-icon-144x144.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/apple-icon-152x152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-icon-180x180.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/android-icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+    <meta name="msapplication-TileColor" content="#ffffff">
+    <meta name="msapplication-TileImage" content="/ms-icon-144x144.png">
+    <meta name="theme-color" content="#ffffff">
+</head>
+
+<body>
+    <header>
+        <div>
+            <img src="favicon/logo.jpg" alt="Logo" class="logo">
+            <h1>ForestFlow</h1>
+            <p>Árvore Genealógica - Rastreamento de Sobrenomes</p>
+        </div>
+        <div class="toolbar">
+            <button id="toggleFormBtn" class="btn btn-primary">
+                <span>+</span> Adicionar Membro
+            </button>
+            <button id="resetViewBtn" class="btn">
+                <span>↺</span> Resetar
+            </button>
+            <div class="filter-section">
+                <select id="surnameFilter">
+                    <option value="">Todos os Sobrenomes</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <div class="tree-container" id="treeContainer">
+        <div class="tree-canvas" id="treeCanvas">
+            <svg class="svg-connections" id="svgConnections"></svg>
+            <div id="familyTree" class="family-tree"></div>
+        </div>
+    </div>
+
+    <div class="zoom-controls">
+        <button class="zoom-btn" id="zoomInBtn" title="Zoom In">+</button>
+        <button class="zoom-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+        <button class="zoom-btn" id="zoomResetBtn" title="Reset Zoom">⟲</button>
+    </div>
+
+    <div id="detailsPanel" class="details-panel hidden">
+        <button id="closePanelBtn" class="close-btn">×</button>
+        <h2 id="panelName">Nome do Membro</h2>
+        <div class="panel-content">
+            <div class="panel-section">
+                <h3>📋 Informações Básicas</h3>
+                <p><strong>Ano de Nascimento:</strong> <span id="panelBirthYear"></span></p>
+                <p><strong>Ano de Falecimento:</strong> <span id="panelDeathYear"></span></p>
+                <p><strong>Gênero:</strong> <span id="panelGender"></span></p>
+            </div>
+            <div class="panel-section">
+                <h3>🧬 Sobrenomes Herdados</h3>
+                <div id="panelInheritedSurnames" class="surname-tags"></div>
+            </div>
+            <div class="panel-section">
+                <h3>📝 Sobrenomes Atuais</h3>
+                <div id="panelCurrentSurnames" class="surname-tags"></div>
+            </div>
+            <div class="panel-section">
+                <h3>👶 Sobrenomes Transmitidos aos Filhos</h3>
+                <div id="panelPassedSurnames" class="surname-tags"></div>
+            </div>
+            <div class="panel-section">
+                <h3>⚠️ Status da Linhagem</h3>
+                <div id="panelLineageStatus"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="registrationForm" class="registration-form hidden">
+        <button id="closeFormBtn" class="close-btn">×</button>
+        <h2>📝 Cadastrar Novo Membro</h2>
+        <form id="addMemberForm">
+            <div class="form-group">
+                <label for="memberName">Nome Completo:</label>
+                <input type="text" id="memberName" required>
+            </div>
+            <div class="form-group">
+                <label for="memberBirthYear">Ano de Nascimento:</label>
+                <input type="number" id="memberBirthYear" required min="1800" max="2100">
+            </div>
+            <div class="form-group">
+                <label for="memberGender">Gênero:</label>
+                <select id="memberGender" required>
+                    <option value="male">Masculino</option>
+                    <option value="female">Feminino</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="memberFather">Pai:</label>
+                <select id="memberFather">
+                    <option value="">Sem informação</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="memberMother">Mãe:</label>
+                <select id="memberMother">
+                    <option value="">Sem informação</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="memberSpouse">Cônjuge:</label>
+                <select id="memberSpouse">
+                    <option value="">Sem informação</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="inheritedSurnames">Sobrenomes Herdados (separados por vírgula):</label>
+                <input type="text" id="inheritedSurnames" placeholder="Silva, Oliveira">
+            </div>
+            <div class="form-group">
+                <label for="currentSurnames">Sobrenomes Atuais (separados por vírgula):</label>
+                <input type="text" id="currentSurnames" placeholder="Silva, Santos">
+            </div>
+            <div class="form-group">
+                <label for="passedSurnames">Sobrenomes Transmitidos aos Filhos (separados por vírgula):</label>
+                <input type="text" id="passedSurnames" placeholder="Silva">
+            </div>
+            <button type="submit" class="btn btn-primary">Salvar Membro</button>
+        </form>
+    </div>
+
+    <div id="detailsPanel" class="details-panel hidden">
+        <button id="closePanelBtn" class="close-btn">×</button>
+        <h2 id="panelName">Nome do Membro</h2>
+        <div class="panel-content">
+            <div class="panel-section">
+                <h3>📋 Informações Básicas</h3>
+                <p><strong>Ano de Nascimento:</strong> <span id="panelBirthYear"></span></p>
+                <p><strong>Ano de Falecimento:</strong> <span id="panelDeathYear"></span></p>
+                <p><strong>Gênero:</strong> <span id="panelGender"></span></p>
+            </div>
+            <div class="panel-section">
+                <h3>🧬 Sobrenomes Herdados</h3>
+                <div id="panelInheritedSurnames" class="surname-tags"></div>
+            </div>
+            <div class="panel-section">
+                <h3>📝 Sobrenomes Atuais</h3>
+                <div id="panelCurrentSurnames" class="surname-tags"></div>
+            </div>
+            <div class="panel-section">
+                <h3>👶 Sobrenomes Transmitidos aos Filhos</h3>
+                <div id="panelPassedSurnames" class="surname-tags"></div>
+            </div>
+            <div class="panel-section">
+                <h3>⚠️ Status da Linhagem</h3>
+                <div id="panelLineageStatus"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="registrationForm" class="registration-form hidden">
+        <button id="closeFormBtn" class="close-btn">×</button>
+        <h2>📝 Cadastrar Novo Membro</h2>
+        <form id="addMemberForm">
+            <div class="form-group">
+                <label for="memberName">Nome Completo:</label>
+                <input type="text" id="memberName" required>
+            </div>
+            <div class="form-group">
+                <label for="memberBirthYear">Ano de Nascimento:</label>
+                <input type="number" id="memberBirthYear" required min="1800" max="2100">
+            </div>
+            <div class="form-group">
+                <label for="memberGender">Gênero:</label>
+                <select id="memberGender" required>
+                    <option value="male">Masculino</option>
+                    <option value="female">Feminino</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="memberFather">Pai:</label>
+                <select id="memberFather">
+                    <option value="">Sem informação</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="memberMother">Mãe:</label>
+                <select id="memberMother">
+                    <option value="">Sem informação</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="memberSpouse">Cônjuge:</label>
+                <select id="memberSpouse">
+                    <option value="">Sem informação</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="inheritedSurnames">Sobrenomes Herdados (separados por vírgula):</label>
+                <input type="text" id="inheritedSurnames" placeholder="Silva, Oliveira">
+            </div>
+            <div class="form-group">
+                <label for="currentSurnames">Sobrenomes Atuais (separados por vírgula):</label>
+                <input type="text" id="currentSurnames" placeholder="Silva, Santos">
+            </div>
+            <div class="form-group">
+                <label for="passedSurnames">Sobrenomes Transmitidos aos Filhos (separados por vírgula):</label>
+                <input type="text" id="passedSurnames" placeholder="Silva">
+            </div>
+            <button type="submit" class="btn btn-primary">Salvar Membro</button>
+        </form>
+    </div>
+
+    <script src="javascript/script.js"></script>
+</body>
+
+</html>

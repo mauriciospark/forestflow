@@ -8,20 +8,33 @@ e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/
 ## [1.0.0] - 2026-05-31
 
 ### Adicionado
-- Sistema completo de cadastro de membros familiares
+- Sistema completo de cadastro de membros familiares com campos de texto livre
 - Visualização interativa em árvore genealógica com SVG
 - Rastreamento detalhado de sobrenomes (herdados, atuais, transmitidos)
 - Sistema de filtragem por sobrenome com destaque visual
 - Alertas visuais para identificação de linhagem interrompida
 - Controles de zoom e pan para navegação em árvores extensas
 - Painel lateral de detalhes com informações completas de membros
-- Sistema de conexões dinâmicas entre membros familiares
-- Exportação de dados em formato JSON para backup
+- Sistema de conexões dinâmicas entre membros familiares (parentesco e casamento)
+- **Sistema de registro de casamentos** com seleção separada de marido e mulher
+- **Sistema de registro de divórcios** com opção de retorno ao sobrenome de solteiro
+- **Linhas horizontais azuis** para visualização de casamentos
+- **Linhas tracejadas vermelhas** para visualização de divórcios
+- **Arquitetura Local-First** com persistência via localStorage
+- **Exportação de dados** em formato JSON para backup
+- **Importação de dados** de arquivos JSON com validação
+- **Salvamento manual** com botão dedicado
+- **Salvamento automático** após cada modificação
+- **Estado inicial vazio** (sem dados de exemplo)
+- **Campos de data completa** (DD/MM/AAAA) em vez de apenas ano
+- **Tags de data visual** para datas de nascimento e falecimento
+- **Painel de relacionamentos** com histórico de casamentos e divórcios
 - Interface profissional com tema escuro
 - Header compacto com logo e texto alinhados horizontalmente
 - Sistema de organização por gerações
 - Validação de integridade de dados genealógicos
 - Design responsivo para diferentes tamanhos de tela
+- Estrutura de dados com array `relationships` para rastreamento de uniões
 
 ### Alterado
 - Layout do header para formato horizontal compacto (64px de altura)
@@ -31,6 +44,11 @@ e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Posicionamento de tree-container e details-panel para header compacto
 - Remoção de todas as cores brancas residuais no tema escuro
 - Fontes ajustadas para hierarquia visual adequada (título 1.25rem, descrição 0.75rem)
+- **Sistema de persistência alterado de JSON file para localStorage**
+- **Campos de data alterados de ano (number) para data completa (text)**
+- **Todos os campos de entrada agora usam type="text" para máxima flexibilidade**
+- **Estrutura de dados de membros adicionada array `relationships`**
+- **Validação de importação atualizada para exigir `birthDate` em vez de `birthYear`**
 
 ### Corrigido
 - Posicionamento de painéis após redimensionamento do header
@@ -38,6 +56,8 @@ e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Ajuste de top positions para details-panel (64px)
 - Remoção de referências a cores brancas no CSS
 - Consistência de cores em todo o sistema (tema escuro)
+- **Sistema inicia vazio sem dados de exemplo**
+- **Validação de importação atualizada para novos campos de data**
 
 ### Documentação
 - Adicionado README.md com instruções completas de uso
@@ -47,6 +67,10 @@ e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Adicionado CONTRIBUTING.md com guia de contribuição
 - Adicionado CHANGELOG.md com registro de versões
 - Adicionado cabeçalhos de copyright em todos os arquivos do projeto
+- **Atualizado README.md com novas funcionalidades de casamento/divórcio e persistência**
+- **Atualizado ABOUT.md com novos recursos e filosofia Local-First**
+- **Atualizado ARCHITECTURE.md com fluxos de dados de casamento/divórcio**
+- **Atualizado CONTRIBUTING.md com diretrizes para novas funcionalidades**
 
 ---
 

@@ -14,6 +14,9 @@
 // Load data from JSON file
 let familyData = {};
 let selectedSurname = null;
+let isUserTree = false; // Flag to track if user has started their own tree
+const LOCAL_STORAGE_KEY = 'forestflow_familyData';
+const MOCK_DATA_LOADED_KEY = 'forestflow_mockLoaded';
 
 // Zoom and pan state
 let scale = 1;
@@ -31,16 +34,36 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Load family data from JSON file
 async function loadFamilyData() {
-    try {
-        const response = await fetch('json/data.json');
-        familyData = await response.json();
-        renderFamilyTree();
-        populateSurnameFilter();
-        populateParentSelects();
-    } catch (error) {
-        console.error('Error loading family data:', error);
-        alert('Erro ao carregar dados da família. Verifique se o arquivo data.json existe.');
+    // Check if user has their own tree in localStorage
+    const storedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+    const userTreeFlag = localStorage.getItem('forestflow_userTree');
+    
+    if (storedData && userTreeFlag === 'true') {
+        // Load user's tree from localStorage
+        try {
+            familyData = JSON.parse(storedData);
+            isUserTree = true;
+            renderFamilyTree();
+            populateSurnameFilter();
+            populateParentSelects();
+            console.log('Loaded user tree from localStorage');
+            return;
+        } catch (error) {
+            console.error('Error parsing localStorage data:', error);
+            localStorage.removeItem(LOCAL_STORAGE_KEY);
+            localStorage.removeItem('forestflow_userTree');
+        }
     }
+    
+    // Start with empty state
+    familyData = {
+        familyMembers: []
+    };
+    isUserTree = false;
+    renderFamilyTree();
+    populateSurnameFilter();
+    populateParentSelects();
+    console.log('Started with empty state');
 }
 
 // Setup event listeners
@@ -51,6 +74,23 @@ function setupEventListeners() {
     document.getElementById('resetViewBtn').addEventListener('click', resetView);
     document.getElementById('surnameFilter').addEventListener('change', handleSurnameFilter);
     document.getElementById('addMemberForm').addEventListener('submit', handleAddMember);
+    
+    // Persistence buttons
+    document.getElementById('exportTreeBtn').addEventListener('click', exportTree);
+    document.getElementById('importTreeBtn').addEventListener('click', () => document.getElementById('importFileInput').click());
+    document.getElementById('importFileInput').addEventListener('change', importTree);
+    document.getElementById('saveTreeBtn').addEventListener('click', () => {
+        saveToLocalStorage();
+        alert('Dados salvos com sucesso!');
+    });
+    
+    // Marriage and divorce buttons
+    document.getElementById('registerMarriageBtn').addEventListener('click', toggleMarriageForm);
+    document.getElementById('closeMarriageFormBtn').addEventListener('click', toggleMarriageForm);
+    document.getElementById('registerDivorceBtn').addEventListener('click', toggleDivorceForm);
+    document.getElementById('closeDivorceFormBtn').addEventListener('click', toggleDivorceForm);
+    document.getElementById('addMarriageForm').addEventListener('submit', handleMarriage);
+    document.getElementById('addDivorceForm').addEventListener('submit', handleDivorce);
     
     // Zoom controls
     document.getElementById('zoomInBtn').addEventListener('click', () => zoom(0.1));
@@ -119,7 +159,7 @@ function renderFamilyTree() {
     svgContainer.innerHTML = '';
 
     if (!familyData.familyMembers || familyData.familyMembers.length === 0) {
-        treeContainer.innerHTML = '<p>Nenhum membro da família cadastrado.</p>';
+        treeContainer.innerHTML = '<div class="empty-state"><p>Nenhum membro cadastrado. Clique em "Adicionar Membro" para iniciar sua árvore.</p></div>';
         return;
     }
 
@@ -197,6 +237,36 @@ function drawConnections(nodePositions, generations) {
             });
         });
     });
+    
+    // Draw marriage lines between spouses
+    familyData.familyMembers.forEach(member => {
+        if (!member.relationships) return;
+        
+        member.relationships.forEach(rel => {
+            if (rel.type === 'marriage') {
+                const spousePos = getNodePosition(rel.partnerId, nodePositions);
+                const memberPos = getNodePosition(member.id, nodePositions);
+                
+                if (spousePos && memberPos) {
+                    // Only draw once (avoid duplicate lines)
+                    if (member.id < rel.partnerId) {
+                        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        const d = createMarriagePath(memberPos, spousePos);
+                        path.setAttribute('d', d);
+                        
+                        // Set class based on divorce status
+                        if (rel.divorceDate) {
+                            path.setAttribute('class', 'marriage-line divorced');
+                        } else {
+                            path.setAttribute('class', 'marriage-line');
+                        }
+                        
+                        svgContainer.appendChild(path);
+                    }
+                }
+            }
+        });
+    });
 }
 
 // Get node position relative to tree container
@@ -224,6 +294,16 @@ function createConnectionPath(parentPos, childPos) {
     const midY = (parentBottom + childTop) / 2;
     
     return `M ${parentPos.x} ${parentBottom} L ${parentPos.x} ${midY} L ${childPos.x} ${midY} L ${childPos.x} ${childTop}`;
+}
+
+// Create SVG path for marriage line (horizontal connection)
+function createMarriagePath(memberPos, spousePos) {
+    const memberRight = memberPos.x + memberPos.width / 2;
+    const spouseLeft = spousePos.x - spousePos.width / 2;
+    const midX = (memberRight + spouseLeft) / 2;
+    const y = memberPos.y;
+    
+    return `M ${memberRight} ${y} L ${midX} ${y} L ${spouseLeft} ${y}`;
 }
 
 // Organize members by generation
@@ -294,8 +374,8 @@ function createMemberNode(member) {
 
     const years = document.createElement('div');
     years.className = 'member-years';
-    const deathYear = member.deathYear ? member.deathYear : 'presente';
-    years.textContent = `${member.birthYear} - ${deathYear}`;
+    const deathDate = member.deathDate ? member.deathDate : 'presente';
+    years.textContent = `${member.birthDate} - ${deathDate}`;
     node.appendChild(years);
 
     const surnamesDiv = document.createElement('div');
@@ -403,8 +483,8 @@ function showMemberDetails(member) {
     panel.classList.add('visible');
 
     document.getElementById('panelName').textContent = member.name;
-    document.getElementById('panelBirthYear').textContent = member.birthYear;
-    document.getElementById('panelDeathYear').textContent = member.deathYear || 'presente';
+    document.getElementById('panelBirthYear').textContent = member.birthDate;
+    document.getElementById('panelDeathYear').textContent = member.deathDate || 'presente';
     document.getElementById('panelGender').textContent = member.gender === 'male' ? 'Masculino' : 'Feminino';
 
     // Inherited surnames
@@ -441,6 +521,34 @@ function showMemberDetails(member) {
         statusDiv.innerHTML = '<div class="lineage-status-alert unknown">ℹ️ Sem filhos: Não é possível determinar se a linhagem continuará.</div>';
     } else {
         statusDiv.innerHTML = '<div class="lineage-status-alert continued">✅ Linhagem Continuada: Os sobrenomes foram transmitidos para a próxima geração.</div>';
+    }
+
+    // Relationships
+    const relationshipsDiv = document.getElementById('panelRelationships');
+    relationshipsDiv.innerHTML = '';
+    
+    if (member.relationships && member.relationships.length > 0) {
+        member.relationships.forEach(rel => {
+            const partner = familyData.familyMembers.find(m => m.id === rel.partnerId);
+            if (partner) {
+                const relDiv = document.createElement('div');
+                relDiv.className = 'relationship-item';
+                
+                const status = rel.divorceDate ? '💔 Divorciado' : '💑 Casado';
+                const date = rel.divorceDate ? `Divórcio: ${rel.divorceDate}` : `Casamento: ${rel.marriageDate}`;
+                
+                relDiv.innerHTML = `
+                    <p><strong>${partner.name}</strong></p>
+                    <p class="relationship-date">${date}</p>
+                    <p class="relationship-status">${status}</p>
+                    ${rel.surnameChange && rel.newSurname ? `<p class="relationship-surname">Sobrenome: ${rel.newSurname}</p>` : ''}
+                `;
+                
+                relationshipsDiv.appendChild(relDiv);
+            }
+        });
+    } else {
+        relationshipsDiv.innerHTML = '<p class="no-relationships">Nenhum relacionamento registrado.</p>';
     }
 }
 
@@ -525,6 +633,28 @@ function toggleRegistrationForm() {
     form.classList.toggle('visible');
 }
 
+// Toggle marriage form visibility
+function toggleMarriageForm() {
+    const form = document.getElementById('marriageForm');
+    form.classList.toggle('hidden');
+    form.classList.toggle('visible');
+    
+    if (!form.classList.contains('hidden')) {
+        populateMarriagePartnerSelect();
+    }
+}
+
+// Toggle divorce form visibility
+function toggleDivorceForm() {
+    const form = document.getElementById('divorceForm');
+    form.classList.toggle('hidden');
+    form.classList.toggle('visible');
+    
+    if (!form.classList.contains('hidden')) {
+        populateDivorcePartnerSelect();
+    }
+}
+
 // Populate parent selects in registration form
 function populateParentSelects() {
     const fatherSelect = document.getElementById('memberFather');
@@ -554,15 +684,207 @@ function populateParentSelects() {
     });
 }
 
-// Handle adding a new member
+// Populate marriage partner select
+function populateMarriagePartnerSelect() {
+    const husbandSelect = document.getElementById('marriageHusband');
+    const wifeSelect = document.getElementById('marriageWife');
+    
+    husbandSelect.innerHTML = '<option value="">Selecione um homem</option>';
+    wifeSelect.innerHTML = '<option value="">Selecione uma mulher</option>';
+    
+    familyData.familyMembers.forEach(member => {
+        const option = document.createElement('option');
+        option.value = member.id;
+        option.textContent = member.name;
+        
+        if (member.gender === 'male') {
+            husbandSelect.appendChild(option.cloneNode(true));
+        } else {
+            wifeSelect.appendChild(option.cloneNode(true));
+        }
+    });
+}
+
+// Populate divorce partner select
+function populateDivorcePartnerSelect() {
+    const select = document.getElementById('divorcePartner');
+    select.innerHTML = '<option value="">Selecione um membro</option>';
+    
+    const currentMemberId = getCurrentMemberId();
+    const currentMember = familyData.familyMembers.find(m => m.id === currentMemberId);
+    
+    if (!currentMember || !currentMember.relationships) return;
+    
+    // Only show partners that have active marriages with current member
+    currentMember.relationships.forEach(rel => {
+        if (rel.type === 'marriage' && !rel.divorceDate) {
+            const partnerId = rel.partnerId;
+            const partner = familyData.familyMembers.find(m => m.id === partnerId);
+            if (partner) {
+                const option = document.createElement('option');
+                option.value = partnerId;
+                option.textContent = partner.name;
+                select.appendChild(option);
+            }
+        }
+    });
+}
+
+// Get current member ID from details panel
+function getCurrentMemberId() {
+    const panelName = document.getElementById('panelName').textContent;
+    const member = familyData.familyMembers.find(m => m.name === panelName);
+    return member ? member.id : null;
+}
+
+// Handle marriage registration
+function handleMarriage(e) {
+    e.preventDefault();
+    
+    const husbandId = parseInt(document.getElementById('marriageHusband').value);
+    const wifeId = parseInt(document.getElementById('marriageWife').value);
+    const marriageDate = document.getElementById('marriageDate').value;
+    const wifeSurnameChange = document.getElementById('wifeSurnameChange').value;
+    const husbandSurnameChange = document.getElementById('husbandSurnameChange').value;
+    
+    if (!husbandId || !wifeId) {
+        alert('Selecione tanto o marido quanto a mulher.');
+        return;
+    }
+    
+    if (husbandId === wifeId) {
+        alert('O marido e a mulher devem ser pessoas diferentes.');
+        return;
+    }
+    
+    const husband = familyData.familyMembers.find(m => m.id === husbandId);
+    const wife = familyData.familyMembers.find(m => m.id === wifeId);
+    
+    if (!husband || !wife) {
+        alert('Erro ao encontrar membros.');
+        return;
+    }
+    
+    // Create marriage relationship for husband
+    const husbandMarriage = {
+        type: 'marriage',
+        partnerId: wifeId,
+        marriageDate: marriageDate,
+        surnameChange: !!wifeSurnameChange,
+        newSurname: wifeSurnameChange || null,
+        divorceDate: null
+    };
+    
+    if (!husband.relationships) {
+        husband.relationships = [];
+    }
+    husband.relationships.push(husbandMarriage);
+    
+    // Create marriage relationship for wife
+    const wifeMarriage = {
+        type: 'marriage',
+        partnerId: husbandId,
+        marriageDate: marriageDate,
+        surnameChange: !!husbandSurnameChange,
+        newSurname: husbandSurnameChange || null,
+        divorceDate: null
+    };
+    
+    if (!wife.relationships) {
+        wife.relationships = [];
+    }
+    wife.relationships.push(wifeMarriage);
+    
+    // Update spouseId for backward compatibility
+    husband.spouseId = wifeId;
+    wife.spouseId = husbandId;
+    
+    // Update surnames if changed
+    if (wifeSurnameChange) {
+        wife.currentSurnames = [wifeSurnameChange];
+    }
+    if (husbandSurnameChange) {
+        husband.currentSurnames = [husbandSurnameChange];
+    }
+    
+    // Save and re-render
+    saveToLocalStorage();
+    renderFamilyTree();
+    
+    // Reset and close form
+    document.getElementById('addMarriageForm').reset();
+    toggleMarriageForm();
+    
+    alert('Casamento registrado com sucesso!');
+}
+
+// Handle divorce registration
+function handleDivorce(e) {
+    e.preventDefault();
+    
+    const currentMemberId = getCurrentMemberId();
+    const partnerId = parseInt(document.getElementById('divorcePartner').value);
+    const divorceDate = document.getElementById('divorceDate').value;
+    const returnMaidenName = document.getElementById('returnMaidenName').value;
+    
+    if (!currentMemberId || !partnerId) {
+        alert('Selecione um cônjuge válido.');
+        return;
+    }
+    
+    const currentMember = familyData.familyMembers.find(m => m.id === currentMemberId);
+    const partner = familyData.familyMembers.find(m => m.id === partnerId);
+    
+    if (!currentMember || !partner) {
+        alert('Erro ao encontrar membros.');
+        return;
+    }
+    
+    // Find and update marriage relationship for current member
+    const marriageRel = currentMember.relationships.find(r => r.type === 'marriage' && r.partnerId === partnerId && !r.divorceDate);
+    if (marriageRel) {
+        marriageRel.divorceDate = divorceDate;
+    }
+    
+    // Find and update marriage relationship for partner
+    const partnerMarriageRel = partner.relationships.find(r => r.type === 'marriage' && r.partnerId === currentMemberId && !r.divorceDate);
+    if (partnerMarriageRel) {
+        partnerMarriageRel.divorceDate = divorceDate;
+    }
+    
+    // Return to maiden name if requested
+    if (returnMaidenName === 'yes') {
+        if (currentMember.inheritedSurnames && currentMember.inheritedSurnames.length > 0) {
+            currentMember.currentSurnames = [...currentMember.inheritedSurnames];
+        }
+        if (partner.inheritedSurnames && partner.inheritedSurnames.length > 0) {
+            partner.currentSurnames = [...partner.inheritedSurnames];
+        }
+    }
+    
+    // Clear spouseId for divorced members
+    currentMember.spouseId = null;
+    partner.spouseId = null;
+    
+    // Save and re-render
+    saveToLocalStorage();
+    renderFamilyTree();
+    showMemberDetails(currentMember);
+    
+    // Reset and close form
+    document.getElementById('addDivorceForm').reset();
+    toggleDivorceForm();
+    
+    alert('Divórcio registrado com sucesso!');
+}
 function handleAddMember(e) {
     e.preventDefault();
 
     const newMember = {
         id: Date.now(), // Simple ID generation
         name: document.getElementById('memberName').value,
-        birthYear: parseInt(document.getElementById('memberBirthYear').value),
-        deathYear: null,
+        birthDate: document.getElementById('memberBirthDate').value,
+        deathDate: document.getElementById('memberDeathDate').value || null,
         gender: document.getElementById('memberGender').value,
         fatherId: document.getElementById('memberFather').value ? parseInt(document.getElementById('memberFather').value) : null,
         motherId: document.getElementById('memberMother').value ? parseInt(document.getElementById('memberMother').value) : null,
@@ -570,7 +892,8 @@ function handleAddMember(e) {
         inheritedSurnames: parseSurnames(document.getElementById('inheritedSurnames').value),
         currentSurnames: parseSurnames(document.getElementById('currentSurnames').value),
         passedSurnames: parseSurnames(document.getElementById('passedSurnames').value),
-        childrenIds: []
+        childrenIds: [],
+        relationships: [] // Array to store marriages and divorces
     };
 
     // Add spouse reference if applicable
@@ -598,8 +921,10 @@ function handleAddMember(e) {
 
     familyData.familyMembers.push(newMember);
     
-    // Save to JSON file (this would require a backend in production)
-    saveDataToFile();
+    // Mark as user tree and save to localStorage
+    isUserTree = true;
+    localStorage.setItem('forestflow_userTree', 'true');
+    saveToLocalStorage();
     
     // Re-render the tree
     renderFamilyTree();
@@ -631,4 +956,84 @@ function saveDataToFile() {
     link.click();
     
     URL.revokeObjectURL(url);
+}
+
+// Save data to localStorage
+function saveToLocalStorage() {
+    try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(familyData));
+        if (isUserTree) {
+            localStorage.setItem('forestflow_userTree', 'true');
+        }
+        console.log('Data saved to localStorage');
+    } catch (error) {
+        console.error('Error saving to localStorage:', error);
+        alert('Erro ao salvar dados localmente. O armazenamento pode estar cheio.');
+    }
+}
+
+// Export tree to JSON file
+function exportTree() {
+    const dataStr = JSON.stringify(familyData, null, 2);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+    const timestamp = new Date().toISOString().slice(0, 10);
+    link.download = `forestflow_arvore_${timestamp}.json`;
+    link.click();
+    
+    URL.revokeObjectURL(url);
+    console.log('Tree exported successfully');
+}
+
+// Import tree from JSON file
+function importTree(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const importedData = JSON.parse(e.target.result);
+            
+            // Validate structure
+            if (!importedData.familyMembers || !Array.isArray(importedData.familyMembers)) {
+                throw new Error('Estrutura de arquivo inválida');
+            }
+            
+            // Validate each member has required fields
+            const requiredFields = ['id', 'name', 'birthDate', 'gender'];
+            for (const member of importedData.familyMembers) {
+                for (const field of requiredFields) {
+                    if (!(field in member)) {
+                        throw new Error(`Membro inválido: campo ${field} ausente`);
+                    }
+                }
+            }
+            
+            // Replace current data
+            familyData = importedData;
+            isUserTree = true;
+            localStorage.setItem('forestflow_userTree', 'true');
+            saveToLocalStorage();
+            
+            // Re-render
+            renderFamilyTree();
+            populateSurnameFilter();
+            populateParentSelects();
+            
+            alert('Árvore importada com sucesso!');
+            console.log('Tree imported successfully');
+        } catch (error) {
+            console.error('Error importing tree:', error);
+            alert('Erro ao importar árvore: ' + error.message);
+        }
+    };
+    
+    reader.readAsText(file);
+    
+    // Reset file input
+    event.target.value = '';
 }
